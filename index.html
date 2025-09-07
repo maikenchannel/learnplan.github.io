@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>スケジュール表</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        body.light {
+            background-color: #f4f4f4;
+            color: #1f2937;
+        }
+        body.dark {
+            background-color: #1a1a1a;
+            color: #f4f4f4;
+        }
+        .container {
+            max-width: 900px;
+            margin: 2rem auto;
+            padding: 1.5rem;
+            background-color: #fff;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            border-radius: 12px;
+            transition: background-color 0.3s, box-shadow 0.3s;
+        }
+        body.dark .container {
+            background-color: #2c2c2c;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+        }
+        .tab-button {
+            padding: 0.75rem 1.5rem;
+            border-radius: 9999px;
+            font-weight: 700;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            border: 1px solid #e5e7eb;
+            color: #6b7280;
+            background-color: #fff;
+        }
+        body.dark .tab-button {
+            background-color: #2c2c2c;
+            border-color: #4b5563;
+            color: #d1d5db;
+        }
+        .tab-button.active {
+            background-color: #1f2937;
+            color: #fff;
+            border-color: #1f2937;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        body.dark .tab-button.active {
+            background-color: #fff;
+            color: #1f2937;
+            border-color: #fff;
+        }
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1.5rem;
+        }
+        th, td {
+            padding: 0.75rem;
+            text-align: left;
+            border-bottom: 1px solid #e5e7eb;
+            font-size: 0.9rem;
+        }
+        body.dark th, body.dark td {
+            border-bottom-color: #4b5563;
+        }
+        th {
+            background-color: #f9fafb;
+            font-weight: 700;
+            color: #4b5563;
+        }
+        body.dark th {
+            background-color: #3b3b3b;
+            color: #e5e7eb;
+        }
+        .current-task {
+            background-color: #d1fae5 !important;
+            border-left: 4px solid #34d399;
+        }
+        body.dark .current-task {
+            background-color: #255c4d !important;
+            border-left-color: #34d399;
+        }
+        .pomodoro-container {
+            margin-top: 1rem;
+            padding: 1rem;
+            border-radius: 8px;
+            background-color: #f0f0f0;
+            transition: background-color 0.3s;
+        }
+        body.dark .pomodoro-container {
+            background-color: #3b3b3b;
+        }
+        #pomodoro-timer-bar {
+            height: 10px;
+            background-color: #34d399;
+            border-radius: 5px;
+            width: 0%;
+            transition: width 0.3s;
+        }
+        .dot {
+            transition: all 0.3s;
+        }
+        #darkModeToggle:checked + .block .dot {
+            transform: translateX(1.5rem);
+        }
+    </style>
+</head>
+<body class="light">
+    <div class="container">
+        <header class="flex justify-between items-center mb-6">
+            <h1 class="text-3xl font-bold text-center text-gray-800">1週間スケジュール</h1>
+            <!-- Dark mode toggle -->
+            <label class="switch flex items-center cursor-pointer">
+                <span class="mr-2 text-sm text-gray-600">ダークモード</span>
+                <div class="relative">
+                    <input id="darkModeToggle" type="checkbox" class="sr-only" />
+                    <div class="block bg-gray-600 w-14 h-8 rounded-full"></div>
+                    <div class="dot absolute left-1 top-1 bg-white w-6 h-6 rounded-full transition"></div>
+                </div>
+            </label>
+        </header>
+
+        <div id="current-time" class="text-center text-sm font-semibold text-gray-600 mb-4"></div>
+        
+        <!-- Pomodoro Timer Section -->
+        <div id="pomodoro-section" class="pomodoro-container">
+            <h3 id="pomodoro-title" class="text-lg font-semibold mb-2 text-gray-700"></h3>
+            <div id="pomodoro-timer-display" class="text-4xl font-bold text-center mb-2 text-gray-800"></div>
+            <div id="pomodoro-bar-container" class="w-full h-2 rounded-full bg-gray-300 overflow-hidden hidden">
+                <div id="pomodoro-timer-bar"></div>
+            </div>
+            <div id="pomodoro-controls" class="flex justify-center space-x-4 mt-4 hidden">
+                <button id="pomodoro-start" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg font-bold transition-colors">開始</button>
+                <button id="pomodoro-pause" class="bg-yellow-500 hover:bg-yellow-600 text-white px-4 py-2 rounded-lg font-bold transition-colors">一時停止</button>
+                <button id="pomodoro-reset" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg font-bold transition-colors">リセット</button>
+            </div>
+        </div>
+        
+        <div class="flex flex-wrap justify-center space-x-2 space-y-2 sm:space-y-0 my-6">
+            <button class="tab-button active" data-tab="mon-tue">月・火</button>
+            <button class="tab-button" data-tab="wed">水</button>
+            <button class="tab-button" data-tab="thu">木</button>
+            <button class="tab-button" data-tab="fri-sat">金・土</button>
+            <button class="tab-button" data-tab="sun">日</button>
+            <button class="tab-button" data-tab="holiday">祝日</button>
+            <button class="tab-button" data-tab="jobchange">転職期間中</button>
+        </div>
+
+        <!-- 月・火 スケジュール -->
+        <div id="mon-tue" class="tab-content active">
+            <h2 class="text-xl font-bold mb-4 text-gray-700">月・火（本業あり）</h2>
+            <div class="overflow-x-auto">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>時間</th>
+                            <th>活動内容</th>
+                            <th>ポイント</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr data-start="360" data-end="410" data-study="true"><td>6:00〜6:50</td><td>起床・朝食・朝活学習</td><td>集中力の高い時間帯で学習を開始</td></tr>
+                        <tr data-start="410" data-end="480" data-study="true"><td>6:50〜8:00</td><td>通勤準備・移動</td><td>通勤時間は音声教材やオーディオブックで学習</td></tr>
+                        <tr data-start="480" data-end="870" data-study="false"><td>8:00〜14:30</td><td>本業（固定）</td><td>タスク小分け＋休憩でADHD向け集中維持</td></tr>
+                        <tr data-start="870" data-end="940" data-study="false"><td>14:30〜15:40</td><td>帰宅・軽食</td><td>学習前にエネルギーを補給</td></tr>
+                        <tr data-start="940" data-end="1060" data-study="true" data-pomodoro-sets="4"><td>15:40〜17:40</td><td>キャリアアップ学習（25分×4セット＋5分休憩）</td><td>ポモドーロ法で短時間集中、タスク分割</td></tr>
+                        <tr data-start="1060" data-end="1080" data-study="false"><td>17:40〜18:00</td><td>軽い運動・ストレッチ</td><td>集中力回復、疲労軽減</td></tr>
+                        <tr data-start="1080" data-end="1170" data-study="true" data-pomodoro-sets="3"><td>18:00〜19:30</td><td>キャリアアップ学習（25分×3セット＋5分休憩）</td><td>短時間集中を維持</td></tr>
+                        <tr data-start="1170" data-end="1200" data-study="false"><td>19:30〜20:00</td><td>夕食</td><td>バランス重視、過食回避</td></tr>
+                        <tr data-start="1200" data-end="1290" data-study="true"><td>20:00〜21:30</td><td>学習・実践作業（短タスク）</td><td>アウトプットを中心に学習を進める</td></tr>
+                        <tr data-start="1290" data-end="1320" data-study="false"><td>21:30〜22:00</td><td>リラックスタイム・入浴</td><td>睡眠準備</td></tr>
+                        <tr data-start="1320" data-end="1350" data-study="false"><td>22:00〜22:30</td><td>就寝準備・瞑想・日記</td><td>気持ちの整理</td></tr>
+                        <tr data-start="1350" data-end="1380" data-study="false"><td>22:30</td><td>就寝</td><td>睡眠リズム確保</td></tr>
+                    </tbody>
+                    <tfoot>
+                        <tr><td colspan="3" class="text-right font-bold bg-gray-50 text-gray-700">合計学習時間: 6時間40分</td></tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+
+        <!-- 水曜日 スケジュール -->
+        <div id="wed" class="tab-content">
+            <h2 class="text-xl font-bold mb-4 text-gray-700">水曜日（副業あり）</h2>
+            <div class="overflow-x-auto">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>時間</th>
+                            <th>活動内容</th>
+                            <th>ポイント</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr data-start="360" data-end="410" data-study="true"><td>6:00〜6:50</td><td>起床・朝食・朝活学習</td><td>集中力の高い時間帯に学習を</td></tr>
+                        <tr data-start="410" data-end="480" data-study="true"><td>6:50〜8:00</td><td>通勤準備・移動</td><td>音声教材で学習・復習</td></tr>
+                        <tr data-start="480" data-end="870" data-study="false"><td>8:00〜14:30</td><td>本業</td><td>タスク小分け＋休憩</td></tr>
+                        <tr data-start="870" data-end="940" data-study="false"><td>14:30〜15:40</td><td>帰宅・軽食</td><td>学習前のエネルギー補給</td></tr>
+                        <tr data-start="940" data-end="980" data-study="true" data-pomodoro-sets="1"><td>15:40〜16:20</td><td>キャリアアップ学習（25分×1セット）</td><td>集中できる範囲で1セット</td></tr>
+                        <tr data-start="980" data-end="1020" data-study="false"><td>16:20〜17:00</td><td>副業準備・移動</td><td>ADHD向け切替タイム</td></tr>
+                        <tr data-start="1020" data-end="1350" data-study="false"><td>17:00〜22:30</td><td>副業</td><td>集中タイマー使用、短時間集中維持</td></tr>
+                        <tr data-start="1350" data-end="1390" data-study="false"><td>22:30〜23:10</td><td>帰宅</td><td>帰宅中にリラックス</td></tr>
+                        <tr data-start="1390" data-end="1420" data-study="false"><td>23:10〜23:40</td><td>軽食・就寝準備</td><td>消化に優しいもの、すぐに就寝</td></tr>
+                        <tr data-start="1420" data-end="1440" data-study="false"><td>23:40</td><td>就寝</td><td>休息重視で学習は最小化</td></tr>
+                    </tbody>
+                    <tfoot>
+                        <tr><td colspan="3" class="text-right font-bold bg-gray-50 text-gray-700">合計学習時間: 2時間20分</td></tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+
+        <!-- 木曜日 スケジュール -->
+        <div id="thu" class="tab-content">
+            <h2 class="text-xl font-bold mb-4 text-gray-700">木曜日（副業あり）</h2>
+            <div class="overflow-x-auto">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>時間</th>
+                            <th>活動内容</th>
+                            <th>ポイント</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr data-start="360" data-end="410" data-study="true"><td>6:00〜6:50</td><td>起床・朝食・朝活学習</td><td>集中力の高い時間帯に学習を</td></tr>
+                        <tr data-start="410" data-end="480" data-study="true"><td>6:50〜8:00</td><td>通勤準備・移動</td><td>復習や準備</td></tr>
+                        <tr data-start="480" data-end="750" data-study="false"><td>8:00〜12:30</td><td>本業</td><td>短時間集中＋休憩</td></tr>
+                        <tr data-start="750" data-end="820" data-study="false"><td>12:30〜13:40</td><td>帰宅・軽食</td><td>午後からの学習に備える</td></tr>
+                        <tr data-start="820" data-end="980" data-study="true" data-pomodoro-sets="6"><td>13:40〜16:20</td><td>キャリアアップ学習（25分×6セット＋5分休憩）</td><td>副業前にまとまった学習時間を確保</td></tr>
+                        <tr data-start="980" data-end="1020" data-study="false"><td>16:20〜17:00</td><td>副業への移動（40分）</td><td>気分を切り替えて移動</td></tr>
+                        <tr data-start="1020" data-end="1230" data-study="false"><td>17:00〜20:30</td><td>副業</td><td>短時間集中維持</td></tr>
+                        <tr data-start="1230" data-end="1270" data-study="false"><td>20:30〜21:10</td><td>帰宅（40分）</td><td>帰宅中にリラックス</td></tr>
+                        <tr data-start="1270" data-end="1300"><td>21:10〜21:40</td><td>夕食</td><td>軽めにバランスよく</td></tr>
+                        <tr data-start="1300" data-end="1330"><td>21:40〜22:10</td><td>入浴・リラックス</td><td>睡眠準備</td></tr>
+                        <tr data-start="1330" data-end="1360"><td>22:10〜22:40</td><td>日記・瞑想</td><td>気持ちを整理</td></tr>
+                        <tr data-start="1360" data-end="1440"><td>22:40</td><td>就寝</td><td>睡眠確保</td></tr>
+                    </tbody>
+                    <tfoot>
+                        <tr><td colspan="3" class="text-right font-bold bg-gray-50 text-gray-700">合計学習時間: 4時間20分</td></tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+
+        <!-- 金・土 スケジュール -->
+        <div id="fri-sat" class="tab-content">
+            <h2 class="text-xl font-bold mb-4 text-gray-700">金・土（本業あり）</h2>
+            <div class="overflow-x-auto">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>時間</th>
+                            <th>活動内容</th>
+                            <th>ポイント</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr data-start="360" data-end="410" data-study="true"><td>6:00〜6:50</td><td>起床・朝食・朝活学習</td><td>集中力の高い時間帯に学習を</td></tr>
+                        <tr data-start="410" data-end="480" data-study="true"><td>6:50〜8:00</td><td>通勤準備・移動</td><td>音声教材で学習・復習</td></tr>
+                        <tr data-start="480" data-end="750" data-study="false"><td>8:00〜12:30</td><td>本業</td><td>短時間集中＋休憩</td></tr>
+                        <tr data-start="750" data-end="820" data-study="false"><td>12:30〜13:40</td><td>帰宅・軽食</td><td>午後からの学習に備える</td></tr>
+                        <tr data-start="820" data-end="910" data-study="true" data-pomodoro-sets="3"><td>13:40〜15:10</td><td>キャリアアップ学習（25分×3セット＋5分休憩）</td><td>早い時間から集中して学習を開始</td></tr>
+                        <tr data-start="910" data-end="930" data-study="false"><td>15:10〜15:30</td><td>軽い運動・休憩</td><td>集中力回復</td></tr>
+                        <tr data-start="930" data-end="1020" data-study="true" data-pomodoro-sets="3"><td>15:30〜17:00</td><td>キャリアアップ学習（25分×3セット＋5分休憩）</td><td>ポモドーロ法で短時間集中を維持</td></tr>
+                        <tr data-start="1020" data-end="1050" data-study="true" data-pomodoro-sets="1"><td>17:00〜17:30</td><td>学習・実践作業（短タスク）</td><td>実践的な作業でアウトプットを</td></tr>
+                        <tr data-start="1050" data-end="1140" data-study="false"><td>17:30〜19:00</td><td>休息・自由時間</td><td>趣味やリラックスに充てる</td></tr>
+                        <tr data-start="1140" data-end="1170" data-study="false"><td>19:00〜19:30</td><td>夕食</td><td>バランス重視</td></tr>
+                        <tr data-start="1170" data-end="1260" data-study="true" data-pomodoro-sets="3"><td>19:30〜21:00</td><td>キャリアアップ学習（25分×3セット＋5分休憩）</td><td>最後の追い込み学習時間</td></tr>
+                        <tr data-start="1260" data-end="1320" data-study="false"><td>21:00〜22:00</td><td>リラックスタイム・入浴</td><td>睡眠準備</td></tr>
+                        <tr data-start="1320" data-end="1350" data-study="false"><td>22:00〜22:30</td><td>就寝準備・瞑想・日記</td><td>気持ちの整理</td></tr>
+                        <tr data-start="1350" data-end="1380" data-study="false"><td>22:30</td><td>就寝</td><td>睡眠リズム確保</td></tr>
+                    </tbody>
+                    <tfoot>
+                        <tr><td colspan="3" class="text-right font-bold bg-gray-50 text-gray-700">合計学習時間: 6時間40分</td></tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+
+        <!-- 日曜日 スケジュール -->
+        <div id="sun" class="tab-content">
+            <h2 class="text-xl font-bold mb-4 text-gray-700">日曜日（休息と再充電）</h2>
+            <div class="overflow-x-auto">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>時間</th>
+                            <th>活動内容</th>
+                            <th>ポイント</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr data-start="420" data-end="450" data-study="false"><td>7:00〜7:30</td><td>起床・朝ストレッチ・朝日を浴びる</td><td>睡眠リズムを大きく崩さず、体内時計を整える</td></tr>
+                        <tr data-start="450" data-end="510" data-study="false"><td>7:30〜8:30</td><td>朝食・自由時間</td><td>週末ならではの少しゆっくりした朝食を楽しむ</td></tr>
+                        <tr data-start="510" data-end="570" data-study="false"><td>8:30〜9:30</td><td>軽い運動・散歩</td><td>気分転換、セロトニンを分泌</td></tr>
+                        <tr data-start="570" data-end="660" data-study="true"><td>9:30〜11:00</td><td>計画的な学習（25分×2セット）</td><td>好きな学習テーマを深掘りする時間、無理のない範囲で集中</td></tr>
+                        <tr data-start="660" data-end="720" data-study="false"><td>11:00〜12:00</td><td>休息・趣味の時間</td><td>集中力が切れたら無理せず、好きなことをしてリフレッシュ</td></tr>
+                        <tr data-start="720" data-end="780" data-study="false"><td>12:00〜13:00</td><td>昼食</td><td>友人や家族と食事を楽しむのも良いリフレッシュに</td></tr>
+                        <tr data-start="780" data-end="900" data-study="true"><td>13:00〜15:00</td><td>今週の振り返りと来週の計画</td><td>予定通りに進まなかったことの原因分析、来週の学習計画を具体的に立てる</td></tr>
+                        <tr data-start="900" data-end="1020" data-study="false"><td>15:00〜17:00</td><td>自由時間・リラックス</td><td>読書、映画鑑賞、昼寝など、心身を休める時間</td></tr>
+                        <tr data-start="1020" data-end="1140" data-study="true"><td>17:00〜19:00</td><td>軽めの学習・復習</td><td>翌日からの仕事に備え、軽い内容の学習で頭を慣らす</td></tr>
+                        <tr data-start="1140" data-end="1200" data-study="false"><td>19:00〜20:00</td><td>夕食の準備・夕食</td><td>平日より時間をかけて料理を楽しむのも良い</td></tr>
+                        <tr data-start="1200" data-end="1320"><td>20:00〜22:00</td><td>リラックスタイム</td><td>入浴、ストレッチ、好きな音楽を聴くなどして、心身を落ち着かせる</td></tr>
+                        <tr data-start="1320" data-end="1350"><td>22:00〜22:30</td><td>就寝準備・瞑想・日記</td><td>日曜日にあった良いことを書き出し、ポジティブな気持ちで一日を終える</td></tr>
+                        <tr data-start="1350" data-end="1380"><td>22:30</td><td>就寝</td><td>翌日に備え、質の良い睡眠を確保する</td></tr>
+                    </tbody>
+                    <tfoot>
+                        <tr><td colspan="3" class="text-right font-bold bg-gray-50 text-gray-700">合計学習時間: 5時間0分</td></tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+
+        <!-- 平日扱い祝日 スケジュール -->
+        <div id="holiday" class="tab-content">
+            <h2 class="text-xl font-bold mb-4 text-gray-700">平日扱い祝日</h2>
+            <div class="overflow-x-auto">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>時間</th>
+                            <th>活動内容</th>
+                            <th>ポイント</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr data-start="420" data-end="450" data-study="false"><td>7:00〜7:30</td><td>起床・朝食</td><td>体内時計を整え、学習に備える</td></tr>
+                        <tr data-start="450" data-end="480" data-study="false"><td>7:30〜8:00</td><td>軽い運動・ストレッチ</td><td>脳を活性化させ、集中力を高める</td></tr>
+                        <tr data-start="480" data-end="720" data-study="true" data-pomodoro-sets="8"><td>8:00〜12:00</td><td>集中学習（25分×8セット）</td><td>最も集中力が高まる午前に、重いタスクを消化</td></tr>
+                        <tr data-start="720" data-end="780" data-study="false"><td>12:00〜13:00</td><td>昼食・休憩</td><td>しっかりと栄養を摂り、リフレッシュ</td></tr>
+                        <tr data-start="780" data-end="1020" data-study="true" data-pomodoro-sets="8"><td>13:00〜17:00</td><td>集中学習（25分×8セット）</td><td>午後の集中力が途切れないよう、こまめな休憩を挟む</td></tr>
+                        <tr data-start="1020" data-end="1080" data-study="false"><td>17:00〜18:00</td><td>自由時間・息抜き</td><td>趣味やリラックスに充てる</td></tr>
+                        <tr data-start="1080" data-end="1260" data-study="true"><td>18:00〜21:00</td><td>学習・実践作業（長めのタスク）</td><td>休日だからこそできる、まとまった時間のかかる作業を進める</td></tr>
+                        <tr data-start="1260" data-end="1320"><td>21:00〜22:00</td><td>夕食・リラックス</td><td>1日の疲れを癒す</td></tr>
+                        <tr data-start="1320" data-end="1350"><td>22:00〜22:30</td><td>就寝準備・日記</td><td>気持ちの整理</td></tr>
+                        <tr data-start="1350" data-end="1380"><td>22:30</td><td>就寝</td><td>睡眠リズム確保</td></tr>
+                    </tbody>
+                    <tfoot>
+                        <tr><td colspan="3" class="text-right font-bold bg-gray-50 text-gray-700">合計学習時間: 11時間0分</td></tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+
+        <!-- 転職期間中 スケジュール -->
+        <div id="jobchange" class="tab-content">
+            <h2 class="text-xl font-bold mb-4 text-gray-700">転職期間中</h2>
+            <div class="overflow-x-auto">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>時間</th>
+                            <th>活動内容</th>
+                            <th>ポイント</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr data-start="360" data-end="390"><td>6:00〜6:30</td><td>起床・朝食</td><td>すぐに学習に入れるよう準備</td></tr>
+                        <tr data-start="390" data-end="630" data-study="true" data-pomodoro-sets="8"><td>6:30〜10:30</td><td>集中学習（25分×8セット）</td><td>集中力の高い午前中に大量にインプット</td></tr>
+                        <tr data-start="630" data-end="660"><td>10:30〜11:00</td><td>休憩・軽食</td><td>脳のエネルギー補給</td></tr>
+                        <tr data-start="660" data-end="840" data-study="true" data-pomodoro-sets="6"><td>11:00〜14:00</td><td>集中学習（25分×6セット）</td><td>昼食前にもう一踏ん張り</td></tr>
+                        <tr data-start="840" data-end="900"><td>14:00〜15:00</td><td>昼食・休憩</td><td>しっかり休憩して午後に備える</td></tr>
+                        <tr data-start="900" data-end="1080" data-study="true" data-pomodoro-sets="6"><td>15:00〜18:00</td><td>集中学習（25分×6セット）</td><td>休憩を挟みながら、集中力を維持</td></tr>
+                        <tr data-start="1080" data-end="1110"><td>18:00〜18:30</td><td>軽食・ストレッチ</td><td>疲労軽減と気分転換</td></tr>
+                        <tr data-start="1110" data-end="1290" data-study="true" data-pomodoro-sets="6"><td>18:30〜21:30</td><td>集中学習（25分×6セット）</td><td>終盤の集中学習</td></tr>
+                        <tr data-start="1290" data-end="1350"><td>21:30〜22:30</td><td>夕食・リラックス</td><td>1日の成果を振り返りながら食事を楽しむ</td></tr>
+                        <tr data-start="1350" data-end="1410" data-study="true"><td>22:30〜23:30</td><td>学習・実践作業（アウトプット）</td><td>その日学んだことをまとめる</td></tr>
+                        <tr data-start="1410" data-end="1440"><td>23:30〜24:00</td><td>就寝準備・瞑想</td><td>気持ちを整理し、翌日に備える</td></tr>
+                        <tr data-start="1440" data-end="1440"><td>24:00</td><td>就寝</td><td>質の良い睡眠で学習内容を定着させる</td></tr>
+                    </tbody>
+                    <tfoot>
+                        <tr><td colspan="3" class="text-right font-bold bg-gray-50 text-gray-700">合計学習時間: 14時間0分</td></tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const tabs = document.querySelectorAll('.tab-button');
+            const contents = document.querySelectorAll('.tab-content');
+            const timeDisplay = document.getElementById('current-time');
+            const pomodoroSection = document.getElementById('pomodoro-section');
+            const pomodoroTitle = document.getElementById('pomodoro-title');
+            const pomodoroTimerDisplay = document.getElementById('pomodoro-timer-display');
+            const pomodoroBarContainer = document.getElementById('pomodoro-bar-container');
+            const pomodoroTimerBar = document.getElementById('pomodoro-timer-bar');
+            const pomodoroControls = document.getElementById('pomodoro-controls');
+            const pomodoroStartBtn = document.getElementById('pomodoro-start');
+            const pomodoroPauseBtn = document.getElementById('pomodoro-pause');
+            const pomodoroResetBtn = document.getElementById('pomodoro-reset');
+            const darkModeToggle = document.getElementById('darkModeToggle');
+
+            let pomodoroManualTime = 25 * 60;
+            let pomodoroManualInterval = null;
+            let pomodoroIsManualRunning = false;
+            let lastManualTimestamp = 0;
+
+            const WORK_DURATION = 25 * 60;
+            const BREAK_DURATION = 5 * 60;
+            
+            // Dark Mode
+            const savedTheme = localStorage.getItem('theme') || 'light';
+            document.body.classList.add(savedTheme);
+            darkModeToggle.checked = savedTheme === 'dark';
+
+            darkModeToggle.addEventListener('change', () => {
+                if (darkModeToggle.checked) {
+                    document.body.classList.replace('light', 'dark');
+                    localStorage.setItem('theme', 'dark');
+                } else {
+                    document.body.classList.replace('dark', 'light');
+                    localStorage.setItem('theme', 'light');
+                }
+            });
+            
+            // 曜日に応じたスケジュールタブを決定するマップ
+            const dayOfWeekMap = {
+                0: 'sun',
+                1: 'mon-tue',
+                2: 'mon-tue',
+                3: 'wed',
+                4: 'thu',
+                5: 'fri-sat',
+                6: 'fri-sat'
+            };
+
+            // 現在のタスクをハイライトし、タイマー表示を更新する関数
+            const updateUI = () => {
+                const now = new Date();
+                const hours = now.getHours();
+                const minutes = now.getMinutes();
+                const currentMinutes = hours * 60 + minutes;
+                const activeContent = document.querySelector('.tab-content.active');
+                
+                let isPomodoroPeriod = false;
+                let studyStart = 0;
+                let studyEnd = 0;
+
+                if (activeContent) {
+                    const rows = activeContent.querySelectorAll('tbody tr');
+                    rows.forEach(row => {
+                        const start = parseInt(row.dataset.start);
+                        const end = parseInt(row.dataset.end);
+                        row.classList.remove('current-task');
+
+                        if (currentMinutes >= start && currentMinutes < end) {
+                            row.classList.add('current-task');
+                            if (row.dataset.study === "true" && row.dataset.pomodoroSets) {
+                                isPomodoroPeriod = true;
+                                studyStart = start;
+                                studyEnd = end;
+                            }
+                        }
+                    });
+                }
+                updatePomodoroDisplay(isPomodoroPeriod, studyStart, studyEnd);
+            };
+
+            // ポモドーロタイマーの表示を更新する
+            const updatePomodoroDisplay = (isPomodoroPeriod, start, end) => {
+                if (isPomodoroPeriod) {
+                    // 自動ポモドーロモード
+                    pomodoroControls.classList.add('hidden');
+                    pomodoroBarContainer.classList.remove('hidden');
+
+                    const now = new Date();
+                    const currentTimeInSeconds = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+                    const startTimeInSeconds = start * 60;
+                    const elapsedInSession = currentTimeInSeconds - startTimeInSeconds;
+                    
+                    const POMODORO_CYCLE = WORK_DURATION + BREAK_DURATION;
+                    const elapsedInCycle = elapsedInSession % POMODORO_CYCLE;
+
+                    let remainingInSession;
+                    let progressPercent;
+                    
+                    if (elapsedInCycle < WORK_DURATION) {
+                        // 作業時間
+                        remainingInSession = WORK_DURATION - elapsedInCycle;
+                        progressPercent = (elapsedInCycle / WORK_DURATION) * 100;
+                        pomodoroTitle.textContent = 'ポモドーロセッション (作業中)';
+                    } else {
+                        // 休憩時間
+                        remainingInSession = POMODORO_CYCLE - elapsedInCycle;
+                        progressPercent = ((elapsedInCycle - WORK_DURATION) / BREAK_DURATION) * 100;
+                        pomodoroTitle.textContent = 'ポモドーロセッション (休憩中)';
+                    }
+                    
+                    const remMinutes = Math.floor(remainingInSession / 60);
+                    const remSeconds = remainingInSession % 60;
+                    
+                    pomodoroTimerDisplay.textContent = `${remMinutes.toString().padStart(2, '0')}:${remSeconds.toString().padStart(2, '0')}`;
+                    pomodoroTimerBar.style.width = `${progressPercent}%`;
+
+                } else {
+                    // 手動タイマーモード
+                    pomodoroControls.classList.remove('hidden');
+                    pomodoroBarContainer.classList.add('hidden');
+                    pomodoroTitle.textContent = '手動ポモドーロタイマー';
+                    
+                    if (!pomodoroIsManualRunning) {
+                         const minutes = Math.floor(pomodoroManualTime / 60);
+                         const seconds = pomodoroManualTime % 60;
+                         pomodoroTimerDisplay.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+                    }
+                }
+            };
+
+            // 手動タイマーの開始
+            const startPomodoroManual = () => {
+                if (pomodoroIsManualRunning) return;
+                pomodoroIsManualRunning = true;
+                
+                lastManualTimestamp = Date.now();
+                pomodoroManualInterval = setInterval(() => {
+                    const now = Date.now();
+                    const delta = (now - lastManualTimestamp) / 1000;
+                    lastManualTimestamp = now;
+                    pomodoroManualTime -= delta;
+                    
+                    if (pomodoroManualTime <= 0) {
+                        clearInterval(pomodoroManualInterval);
+                        pomodoroIsManualRunning = false;
+                        pomodoroManualTime = 0;
+                        pomodoroTimerDisplay.textContent = '00:00';
+                        // Use a non-disruptive way to notify the user instead of alert()
+                        // This is a placeholder for a custom notification UI
+                        console.log('Pomodoro session finished!'); 
+                        return;
+                    }
+
+                    const minutes = Math.floor(pomodoroManualTime / 60);
+                    const seconds = Math.floor(pomodoroManualTime % 60);
+                    pomodoroTimerDisplay.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+                }, 1000);
+            };
+
+            const pausePomodoro = () => {
+                clearInterval(pomodoroManualInterval);
+                pomodoroIsManualRunning = false;
+            };
+
+            const resetPomodoro = () => {
+                clearInterval(pomodoroManualInterval);
+                pomodoroIsManualRunning = false;
+                pomodoroManualTime = 25 * 60;
+                pomodoroTimerDisplay.textContent = '25:00';
+            };
+
+            pomodoroStartBtn.addEventListener('click', startPomodoroManual);
+            pomodoroPauseBtn.addEventListener('click', pausePomodoro);
+            pomodoroResetBtn.addEventListener('click', resetPomodoro);
+
+            // 時刻表示を更新し、初期タブを選択する関数
+            const initializeSchedule = () => {
+                const now = new Date();
+                const day = now.getDay();
+                const month = now.getMonth();
+                const date = now.getDate();
+                
+                // 時刻表示を更新
+                const timeString = now.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+                const dateString = now.toLocaleDateString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
+                timeDisplay.textContent = `${dateString} ${timeString}`;
+
+                // 現在の期間を判定してタブを自動選択
+                let initialTabId;
+                const isJobChangePeriod = (month === 11 && date >= 15) || (month === 0);
+                
+                if (isJobChangePeriod) {
+                    initialTabId = 'jobchange';
+                } else {
+                    initialTabId = dayOfWeekMap[day];
+                }
+
+                // 初期タブとコンテンツの表示を切り替え
+                tabs.forEach(tab => {
+                    tab.classList.remove('active');
+                });
+                contents.forEach(content => {
+                    content.classList.remove('active');
+                });
+                document.querySelector(`.tab-button[data-tab="${initialTabId}"]`).classList.add('active');
+                document.getElementById(initialTabId).classList.add('active');
+
+                updateUI(); // 初回UI更新
+            };
+
+            // タブの手動切り替え処理
+            tabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    tabs.forEach(t => t.classList.remove('active'));
+                    contents.forEach(c => c.classList.remove('active'));
+                    const tabId = tab.dataset.tab;
+                    document.getElementById(tabId).classList.add('active');
+                    tab.classList.add('active');
+                    updateUI(); // 手動で切り替えた際もUIを即座に更新
+                });
+            });
+
+            // 初回実行と1分ごとの更新
+            initializeSchedule();
+            setInterval(() => {
+                const now = new Date();
+                const timeString = now.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+                const dateString = now.toLocaleDateString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
+                timeDisplay.textContent = `${dateString} ${timeString}`;
+                updateUI();
+            }, 1000); // 1秒ごとに更新
+        });
+    </script>
+</body>
+</html>
